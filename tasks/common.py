@@ -113,18 +113,33 @@ def get_finance_folder_id():
 
 
 def get_or_create_spreadsheet(parent_id, title):
-    """Finds a Google Sheet by title in parent_id, or creates and moves it there if missing."""
+    """Finds a Google Sheet by title in parent_id, or creates it directly there if missing."""
     for item in _list_raw_children(parent_id):
         if item.get('name') == title and item.get('mimeType') == SPREADSHEET_MIME_TYPE:
             return item['id']
 
-    output = _run_cli(['gsheets', 'mutate', 'create', '--title', title, '--json'])
-    data = json.loads(output)
-    spreadsheet_id = data.get('spreadsheetId') or data.get('id')
-    if not spreadsheet_id:
-        raise RuntimeError(f"Failed to parse spreadsheet ID after creating '{title}': {output}")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        # Drive requires a non-empty CSV to convert into a native Google Sheet (0-byte files become Docs).
+        csv_path = os.path.join(tmp_dir, f'{title}.csv')
+        with open(csv_path, 'w', encoding='utf-8', newline='') as f:
+            f.write('\n')
 
-    _run_cli(['gdrive', 'mutate', 'mv', spreadsheet_id, parent_id])
+        output = _run_cli([
+            'gdrive', 'mutate', 'upload', csv_path,
+            '--mime-type', SPREADSHEET_MIME_TYPE,
+            '--parent', parent_id,
+            '--json',
+        ])
+
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Failed to parse JSON after creating '{title}': {output.strip()}") from e
+
+    spreadsheet_id = data.get('id')
+    if not spreadsheet_id or data.get('mimeType') != SPREADSHEET_MIME_TYPE:
+        raise RuntimeError(f"Unexpected response after creating '{title}': {output.strip()}")
+
     print(f"Created Google Sheet '{title}' ({spreadsheet_id}) in folder {parent_id}.")
     return spreadsheet_id
 
