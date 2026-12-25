@@ -4,8 +4,9 @@ from openpyxl import load_workbook
 from pyxirr import xirr
 import pandas as pd
 from tasks.common import (
-    get_services, get_folder_id, get_file_id, get_screener_folder_id,
-    list_files_in_folder, download_file_content, load_stocks_parquet
+    get_services, get_finance_folder_id, get_folder_id, get_file_id,
+    get_or_create_spreadsheet, list_files_in_folder,
+    download_file_content, load_stocks_parquet, write_worksheet_values
 )
 
 def build_stocks_lookup(stocks_df):
@@ -219,97 +220,63 @@ def calculate_capital_gains(contract_note, holdings, stocks_lookup, append_cols)
 
     return capital_gains
 
-def run(stocks_df=None, drive_service=None, gc=None):
-    """Executes Zerodha portfolio and capital gains calculation."""
+def run(stocks_df=None, drive_service=None, gc=None, finance_folder_id=None):
+    """Executes Zerodha portfolio and capital gains calculation for the connected account's Finance/ folder."""
     print("=== Starting Task: Zerodha (Portfolio & Capital Gains Tracking) ===")
     if drive_service is None or gc is None:
         drive_service, gc = get_services()
 
-    # Discover all Finance folders shared with or accessible to the service account
-    users = []
-    page_token = None
-    folder_count = 0
-    while True:
-        response = drive_service.files().list(
-            q="name = 'Finance' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",
-            fields="nextPageToken, files(id, name)",
-            pageSize=100,
-            pageToken=page_token,
-            supportsAllDrives=True,
-            includeItemsFromAllDrives=True
-        ).execute()
-
-        for finance_folder in response.get('files', []):
-            folder_count += 1
-            f_id = finance_folder['id']
-            try:
-                zerodha_id = get_folder_id(drive_service, f_id, 'Zerodha')
-                personal = get_file_id(drive_service, f_id, 'Personal Finance')
-                dividend_id = get_folder_id(drive_service, zerodha_id, 'Dividend Statement')
-                contract_id = get_folder_id(drive_service, zerodha_id, 'Contract Note')
-                users.append({
-                    'user_id': f"User {len(users) + 1}",
-                    'finance': f_id,
-                    'zerodha': zerodha_id,
-                    'dividend': dividend_id,
-                    'contract': contract_id,
-                    'personal': personal
-                })
-            except Exception as e:
-                print(f"Skipping unconfigured folder (index {folder_count}): {e}")
-
-        page_token = response.get('nextPageToken')
-        if not page_token:
-            break
-
-    if not users:
-        print("No valid Zerodha user folders found in Google Drive.")
+    try:
+        f_id = finance_folder_id or get_finance_folder_id(drive_service)
+    except Exception as e:
+        print(f"ERROR: Could not locate 'Finance' folder: {e}")
         return
 
-    print(f"Found {len(users)} valid 'Finance' user folder(s).")
+    try:
+        zerodha_id = get_folder_id(drive_service, f_id, 'Zerodha')
+        dividend_id = get_folder_id(drive_service, zerodha_id, 'Dividend Statement')
+        contract_id = get_folder_id(drive_service, zerodha_id, 'Contract Note')
+    except Exception as e:
+        print(f"Skipping Zerodha task: required subfolder not found in Finance/ ({e})")
+        return
+
+    personal_id = get_or_create_spreadsheet(drive_service, f_id, 'Personal Finance')
 
     # Prepare stock fundamental lookup
     if stocks_df is None:
         try:
-            stocks_df = load_stocks_parquet(drive_service, gc=gc)
+            stocks_df = load_stocks_parquet(drive_service, folder_id=f_id, gc=gc)
         except Exception as e:
             print(f"Notice: Could not load stocks from Screener Tracker: {e}")
 
     stocks_lookup, append_cols = build_stocks_lookup(stocks_df)
 
-    for idx, user in enumerate(users, start=1):
-        user_tag = user['user_id']
-        print(f"\n--- [{idx}/{len(users)}] Processing Zerodha portfolio for: {user_tag} ---")
-        try:
-            dividend_statement, _ = parse_dividends(drive_service, user['dividend'])
-            print(f"[{user_tag}] Parsed {len(dividend_statement)-1} dividends.")
+    print(f"\n--- Processing Zerodha portfolio for Finance folder: {f_id} ---")
+    try:
+        dividend_statement, _ = parse_dividends(drive_service, dividend_id)
+        print(f"Parsed {len(dividend_statement)-1} dividends.")
 
-            contract_note = parse_contract_notes(drive_service, user['contract'])
-            print(f"[{user_tag}] Parsed {len(contract_note)-1} trade contracts.")
+        contract_note = parse_contract_notes(drive_service, contract_id)
+        print(f"Parsed {len(contract_note)-1} trade contracts.")
 
-            holdings = parse_holdings(drive_service, user['zerodha'])
-            print(f"[{user_tag}] Parsed {len(holdings)-1} current holdings.")
+        holdings = parse_holdings(drive_service, zerodha_id)
+        print(f"Parsed {len(holdings)-1} current holdings.")
 
-            capital_gains = calculate_capital_gains(contract_note, holdings, stocks_lookup, append_cols)
-            print(f"[{user_tag}] Calculated capital gains ({len(capital_gains)-1} rows).")
+        capital_gains = calculate_capital_gains(contract_note, holdings, stocks_lookup, append_cols)
+        print(f"Calculated capital gains ({len(capital_gains)-1} rows).")
 
-            doc = gc.open_by_key(user['personal'])
-            sheet_to_data = {
-                'Dividend Statement': dividend_statement,
-                'Contract Note': contract_note,
-                'Holdings': holdings,
-                'Capital Gains': capital_gains
-            }
-            for sheet_name, data in sheet_to_data.items():
-                try:
-                    worksheet = doc.worksheet(sheet_name)
-                except Exception:
-                    worksheet = doc.add_worksheet(title=sheet_name, rows=1000, cols=50)
-                worksheet.clear()
-                worksheet.update(data, 'A1')
-                print(f"[{user_tag}] Updated worksheet '{sheet_name}'.")
-        except Exception as e:
-            print(f"ERROR: Failed to process portfolio for {user_tag}: {e}")
+        sheet_to_data = {
+            'Dividend Statement': dividend_statement,
+            'Contract Note': contract_note,
+            'Holdings': holdings,
+            'Capital Gains': capital_gains
+        }
+        for sheet_name, data in sheet_to_data.items():
+            write_worksheet_values(personal_id, sheet_name, data)
+            print(f"Updated worksheet '{sheet_name}'.")
+    except Exception as e:
+        print(f"ERROR: Failed to process portfolio: {e}")
+        raise
 
     print("Zerodha task finished successfully.")
 

@@ -1,8 +1,9 @@
 import pandas as pd
 import numpy as np
 from tasks.common import (
-    get_services, get_file_id, get_screener_folder_id,
-    load_stocks_parquet, save_stocks_parquet
+    get_services, get_finance_folder_id, get_or_create_spreadsheet,
+    get_screener_folder_id, load_stocks_parquet, save_stocks_parquet,
+    write_worksheet_values
 )
 
 def calculate_wagr(values):
@@ -101,20 +102,14 @@ def filter_top_stocks(df, profit_mar_cols):
     filtered = filtered[ordered_cols].fillna('')
     return filtered
 
-def update_google_sheet(gc, filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks"):
-    """Publishes filtered stocks DataFrame to Google Sheets."""
+def update_google_sheet(gc, filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks", drive_service=None, finance_folder_id=None):
+    """Publishes filtered stocks DataFrame to the account's Finance/ Google Sheet."""
     print(f"Connecting to Google Sheet '{sheet_title}' -> worksheet '{worksheet_name}'...")
-    spreadsheet = gc.open(sheet_title)
-
-    try:
-        worksheet = spreadsheet.worksheet(worksheet_name)
-    except Exception:
-        worksheet = spreadsheet.add_worksheet(title=worksheet_name, rows=1000, cols=50)
-
-    worksheet.clear()
+    folder_id = finance_folder_id or get_finance_folder_id(drive_service)
+    spreadsheet_id = get_or_create_spreadsheet(drive_service, folder_id, sheet_title)
     header = filtered_df.columns.values.tolist()
     data = filtered_df.values.tolist()
-    worksheet.update([header] + data)
+    write_worksheet_values(spreadsheet_id, worksheet_name, [header] + data)
     print(f"Successfully published {len(filtered_df)} candidate stocks to Google Sheet.")
 
 def run(df=None, drive_service=None, gc=None, screener_folder_id=None):
@@ -133,7 +128,7 @@ def run(df=None, drive_service=None, gc=None, screener_folder_id=None):
 
     if gc:
         try:
-            update_google_sheet(gc, filtered_df)
+            update_google_sheet(gc, filtered_df, drive_service=drive_service)
         except Exception as e:
             print(f"Error publishing to Google Sheet: {e}")
 
