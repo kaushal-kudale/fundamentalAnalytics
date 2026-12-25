@@ -1,9 +1,8 @@
 import pandas as pd
 import numpy as np
 from tasks.common import (
-    get_services, get_finance_folder_id, get_or_create_spreadsheet,
-    get_screener_folder_id, load_stocks_parquet, save_stocks_parquet,
-    write_worksheet_values
+    check_clis, get_finance_folder_id, get_or_create_spreadsheet,
+    load_stocks, save_stocks, write_worksheet_values
 )
 
 def calculate_wagr(values):
@@ -102,21 +101,21 @@ def filter_top_stocks(df, profit_mar_cols):
     filtered = filtered[ordered_cols].fillna('')
     return filtered
 
-def update_google_sheet(gc, filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks", drive_service=None, finance_folder_id=None):
+def update_google_sheet(filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks", finance_folder_id=None):
     """Publishes filtered stocks DataFrame to the account's Finance/ Google Sheet."""
     print(f"Connecting to Google Sheet '{sheet_title}' -> worksheet '{worksheet_name}'...")
-    folder_id = finance_folder_id or get_finance_folder_id(drive_service)
-    spreadsheet_id = get_or_create_spreadsheet(drive_service, folder_id, sheet_title)
+    folder_id = finance_folder_id or get_finance_folder_id()
+    spreadsheet_id = get_or_create_spreadsheet(folder_id, sheet_title)
     header = filtered_df.columns.values.tolist()
     data = filtered_df.values.tolist()
     write_worksheet_values(spreadsheet_id, worksheet_name, [header] + data)
     print(f"Successfully published {len(filtered_df)} candidate stocks to Google Sheet.")
 
-def run(df=None, drive_service=None, gc=None, screener_folder_id=None):
+def run(df=None):
     """Executes Screener task."""
     print("=== Starting Task: Screener (WAGR & Valuation Filtering) ===")
     if df is None:
-        df = load_stocks_parquet(drive_service, gc=gc)
+        df = load_stocks()
 
     if df is None or df.empty:
         print("Screener: stocks DataFrame is empty. Skipping.")
@@ -126,17 +125,15 @@ def run(df=None, drive_service=None, gc=None, screener_folder_id=None):
     filtered_df = filter_top_stocks(calculated_df, profit_mar_cols)
     print(f"Screener: {len(filtered_df)} stocks matched criteria.")
 
-    if gc:
-        try:
-            update_google_sheet(gc, filtered_df, drive_service=drive_service)
-        except Exception as e:
-            print(f"Error publishing to Google Sheet: {e}")
+    try:
+        update_google_sheet(filtered_df)
+    except Exception as e:
+        print(f"Error publishing to Google Sheet: {e}")
 
-    save_stocks_parquet(drive_service, df=calculated_df, gc=gc)
+    save_stocks(calculated_df)
 
     return calculated_df
 
 if __name__ == '__main__':
-    drive_service, gc = get_services()
-    s_id = get_screener_folder_id(drive_service)
-    run(drive_service=drive_service, gc=gc, screener_folder_id=s_id)
+    check_clis()
+    run()

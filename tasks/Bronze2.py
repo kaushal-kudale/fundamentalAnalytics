@@ -4,7 +4,7 @@ from datetime import datetime
 import requests
 from bs4 import BeautifulSoup
 import pandas as pd
-from tasks.common import HEADERS, HTML_CACHE_DIR, get_services, get_screener_folder_id, load_stocks_parquet
+from tasks.common import HEADERS, HTML_CACHE_DIR, check_clis, load_stocks
 
 def parse_upcoming_date(date_val):
     """Attempts to parse Screener's upcoming results date string."""
@@ -84,11 +84,11 @@ def download_stock_html(stocks_list, output_dir=HTML_CACHE_DIR):
     print(f"Completed downloading {len(downloaded)} HTML files.")
     return downloaded
 
-def run(df=None, drive_service=None, screener_folder_id=None):
+def run(df=None):
     """Executes Bronze2 task."""
     print("=== Starting Task: Bronze2 (HTML Company Page Ingestion) ===")
     if df is None:
-        df = load_stocks_parquet(drive_service)
+        df = load_stocks()
 
     if df is None or df.empty:
         print("Bronze2: stocks registry is empty, nothing to download.")
@@ -100,5 +100,5 @@ def run(df=None, drive_service=None, screener_folder_id=None):
     return downloaded_symbols
 
 if __name__ == '__main__':
-    drive_service, gc = get_services()
-    run(drive_service=drive_service)
+    check_clis()
+    run()

@@ -40,13 +40,8 @@ venv.bak/
 *.key
 *.pem
 keys.json
-service_account.json
 credentials.json
 *credentials*.json
-
-# Databricks
-.databricks/
-.databrickscfg
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints
@@ -64,6 +59,5 @@ credentials.json
 Thumbs.db
 Desktop.ini
 
-# Local raw downloads / volumes / html cache
+# Local raw downloads / html cache
 *.html
-/Volumes/

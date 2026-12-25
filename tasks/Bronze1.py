@@ -2,7 +2,7 @@ import time
 import requests
 from bs4 import BeautifulSoup
 import pandas as pd
-from tasks.common import HEADERS, get_services, get_screener_folder_id, load_stocks_parquet, save_stocks_parquet
+from tasks.common import HEADERS, check_clis, load_stocks, save_stocks
 
 def scrape_screener_market():
     """Scrapes market industry pages from Screener.in and returns a deduplicated DataFrame of symbols."""
@@ -71,7 +71,7 @@ def scrape_screener_market():
 
     new_df = pd.DataFrame(stocks_data)
 
-    # Deduplicate: give preference to non-consolidated over consolidated URL (matches PySpark orderBy order)
+    # Deduplicate: give preference to non-consolidated over consolidated URL
     new_df['is_consolidated'] = new_df['URL'].str.contains('consolidated', na=False).astype(int)
     new_df = new_df.sort_values(by=['Symbol', 'is_consolidated'], ascending=[True, True])
     new_df = new_df.drop_duplicates(subset=['Symbol'], keep='first').drop(columns=['is_consolidated'])
@@ -98,11 +98,11 @@ def merge_bronze1(existing_df, new_df):
     merged = new_indexed.combine_first(merged).reset_index()
     return merged
 
-def run(df=None, drive_service=None, screener_folder_id=None):
+def run(df=None):
     """Executes Bronze1 task."""
     print("=== Starting Task: Bronze1 (Market Stocks Ingestion) ===")
     if df is None:
-        df = load_stocks_parquet(drive_service)
+        df = load_stocks()
 
     new_df = scrape_screener_market()
     if new_df.empty:
@@ -118,6 +118,6 @@ def run(df=None, drive_service=None, screener_folder_id=None):
     return updated_df
 
 if __name__ == '__main__':
-    drive_service, gc = get_services()
-    stocks_df = run(drive_service=drive_service)
-    save_stocks_parquet(drive_service, df=stocks_df, gc=gc)
+    check_clis()
+    stocks_df = run()
+    save_stocks(stocks_df)

@@ -4,9 +4,9 @@ from openpyxl import load_workbook
 from pyxirr import xirr
 import pandas as pd
 from tasks.common import (
-    get_services, get_finance_folder_id, get_folder_id, get_file_id,
+    check_clis, get_finance_folder_id, get_folder_id, get_file_id,
     get_or_create_spreadsheet, list_files_in_folder,
-    download_file_content, load_stocks_parquet, write_worksheet_values
+    download_file_content, load_stocks, write_worksheet_values
 )
 
 def build_stocks_lookup(stocks_df):
@@ -29,16 +29,16 @@ def build_stocks_lookup(stocks_df):
     append_cols = [c for c in ordered_cols if c != 'Symbol']
     return stocks_lookup, append_cols
 
-def parse_dividends(drive_service, dividend_folder_id):
+def parse_dividends(dividend_folder_id):
     """Parses Zerodha dividend statement Excel files."""
     account = None
     dividend_statement = [['Symbol', 'Date', 'Net Amount', 'Year-Month']]
 
-    for file in list_files_in_folder(drive_service, dividend_folder_id):
+    for file in list_files_in_folder(dividend_folder_id):
         if account is None and '-' in file['name']:
             account = file['name'].split('-')[1]
 
-        file_content = download_file_content(drive_service, file['id'])
+        file_content = download_file_content(file['id'])
         workbook = load_workbook(file_content, data_only=True)
         if 'Equity Dividends' not in workbook.sheetnames:
             continue
@@ -73,12 +73,12 @@ def parse_dividends(drive_service, dividend_folder_id):
     )
     return dividend_statement, account
 
-def parse_contract_notes(drive_service, contract_folder_id):
+def parse_contract_notes(contract_folder_id):
     """Parses Zerodha trade contract note Excel files."""
     contract_note = [['Symbol', 'Date', 'Net Amount', 'Year-Month']]
 
-    for file in list_files_in_folder(drive_service, contract_folder_id):
-        file_content = download_file_content(drive_service, file['id'])
+    for file in list_files_in_folder(contract_folder_id):
+        file_content = download_file_content(file['id'])
         workbook = load_workbook(file_content, data_only=True)
         for worksheet in workbook.worksheets:
             header_found = False
@@ -120,11 +120,11 @@ def parse_contract_notes(drive_service, contract_folder_id):
     )
     return contract_note
 
-def parse_holdings(drive_service, zerodha_folder_id):
+def parse_holdings(zerodha_folder_id):
     """Parses holdings.csv from Zerodha Google Drive folder."""
     holdings = [['Symbol', 'Quantity', 'Invested', 'Current']]
-    holdings_file_id = get_file_id(drive_service, zerodha_folder_id, 'holdings.csv')
-    csv_bytes = download_file_content(drive_service, holdings_file_id).read().decode('utf-8')
+    holdings_file_id = get_file_id(zerodha_folder_id, 'holdings.csv')
+    csv_bytes = download_file_content(holdings_file_id).read().decode('utf-8')
     csv_reader = csv.reader(csv_bytes.splitlines())
     header = next(csv_reader, None)
 
@@ -220,32 +220,31 @@ def calculate_capital_gains(contract_note, holdings, stocks_lookup, append_cols)
 
     return capital_gains
 
-def run(stocks_df=None, drive_service=None, gc=None, finance_folder_id=None):
+def run(stocks_df=None, finance_folder_id=None):
     """Executes Zerodha portfolio and capital gains calculation for the connected account's Finance/ folder."""
     print("=== Starting Task: Zerodha (Portfolio & Capital Gains Tracking) ===")
-    if drive_service is None or gc is None:
-        drive_service, gc = get_services()
+    check_clis()
 
     try:
-        f_id = finance_folder_id or get_finance_folder_id(drive_service)
+        f_id = finance_folder_id or get_finance_folder_id()
     except Exception as e:
         print(f"ERROR: Could not locate 'Finance' folder: {e}")
         return
 
     try:
-        zerodha_id = get_folder_id(drive_service, f_id, 'Zerodha')
-        dividend_id = get_folder_id(drive_service, zerodha_id, 'Dividend Statement')
-        contract_id = get_folder_id(drive_service, zerodha_id, 'Contract Note')
+        zerodha_id = get_folder_id(f_id, 'Zerodha')
+        dividend_id = get_folder_id(zerodha_id, 'Dividend Statement')
+        contract_id = get_folder_id(zerodha_id, 'Contract Note')
     except Exception as e:
         print(f"Skipping Zerodha task: required subfolder not found in Finance/ ({e})")
         return
 
-    personal_id = get_or_create_spreadsheet(drive_service, f_id, 'Personal Finance')
+    personal_id = get_or_create_spreadsheet(f_id, 'Personal Finance')
 
     # Prepare stock fundamental lookup
     if stocks_df is None:
         try:
-            stocks_df = load_stocks_parquet(drive_service, folder_id=f_id, gc=gc)
+            stocks_df = load_stocks(folder_id=f_id)
         except Exception as e:
             print(f"Notice: Could not load stocks from Screener Tracker: {e}")
 
@@ -253,13 +252,13 @@ def run(stocks_df=None, drive_service=None, gc=None, finance_folder_id=None):
 
     print(f"\n--- Processing Zerodha portfolio for Finance folder: {f_id} ---")
     try:
-        dividend_statement, _ = parse_dividends(drive_service, dividend_id)
+        dividend_statement, _ = parse_dividends(dividend_id)
         print(f"Parsed {len(dividend_statement)-1} dividends.")
 
-        contract_note = parse_contract_notes(drive_service, contract_id)
+        contract_note = parse_contract_notes(contract_id)
         print(f"Parsed {len(contract_note)-1} trade contracts.")
 
-        holdings = parse_holdings(drive_service, zerodha_id)
+        holdings = parse_holdings(zerodha_id)
         print(f"Parsed {len(holdings)-1} current holdings.")
 
         capital_gains = calculate_capital_gains(contract_note, holdings, stocks_lookup, append_cols)

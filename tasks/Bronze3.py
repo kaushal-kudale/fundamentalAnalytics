@@ -2,7 +2,7 @@ import os
 import glob
 from bs4 import BeautifulSoup
 import pandas as pd
-from tasks.common import HTML_CACHE_DIR, get_services, get_screener_folder_id, load_stocks_parquet, save_stocks_parquet
+from tasks.common import HTML_CACHE_DIR, check_clis, load_stocks, save_stocks
 
 def safe_float(val):
     """Safely converts string numbers with commas/percentages to float."""
@@ -164,11 +164,11 @@ def parse_html_files(html_dir=HTML_CACHE_DIR):
 
     return pd.DataFrame(parsed_records)
 
-def run(df=None, drive_service=None, screener_folder_id=None, html_dir=HTML_CACHE_DIR):
+def run(df=None, html_dir=HTML_CACHE_DIR):
     """Executes Bronze3 task."""
     print("=== Starting Task: Bronze3 (HTML Parsing & Fundamentals Update) ===")
     if df is None:
-        df = load_stocks_parquet(drive_service)
+        df = load_stocks()
 
     parsed_df = parse_html_files(html_dir)
     if parsed_df.empty:
@@ -195,6 +195,6 @@ def run(df=None, drive_service=None, screener_folder_id=None, html_dir=HTML_CACH
     return updated_df
 
 if __name__ == '__main__':
-    drive_service, gc = get_services()
-    stocks_df = run(drive_service=drive_service)
-    save_stocks_parquet(drive_service, df=stocks_df, gc=gc)
+    check_clis()
+    stocks_df = run()
+    save_stocks(stocks_df)
