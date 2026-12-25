@@ -3,7 +3,7 @@ from datetime import datetime
 from openpyxl import load_workbook
 from pyxirr import xirr
 from tasks.common import (
-    check_clis, get_finance_folder_id, get_folder_id, get_file_id,
+    SPREADSHEET_TITLE, check_clis, get_finance_folder_id, get_folder_id, get_file_id,
     get_or_create_spreadsheet, list_files_in_folder,
     download_file_content, load_stocks, write_worksheet_values
 )
@@ -234,14 +234,14 @@ def run(stocks_df=None):
         print(f"Skipping Zerodha task: required subfolder not found in Finance/ ({e})")
         return
 
-    personal_id = get_or_create_spreadsheet(f_id, 'Personal Finance')
+    personal_id = get_or_create_spreadsheet(f_id, SPREADSHEET_TITLE)
 
     # Prepare stock fundamental lookup
     if stocks_df is None:
         try:
             stocks_df = load_stocks(folder_id=f_id)
         except Exception as e:
-            print(f"Notice: Could not load stocks from Screener Tracker: {e}")
+            print(f"Notice: Could not load stocks from {SPREADSHEET_TITLE}: {e}")
 
     stocks_lookup, append_cols = build_stocks_lookup(stocks_df)
 

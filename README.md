@@ -51,11 +51,11 @@ Persistent state is stored automatically in Google Sheets inside your `Finance/`
 ```
 
 ### Pipeline Tasks
-1. **Bronze1 (`tasks/Bronze1.py`)**: Crawls market categories on Screener.in, extracts symbols, LTP, and P/E, deduplicates symbols, and merges them into the **Screener Tracker** -> `All Stocks` Google Sheet.
+1. **Bronze1 (`tasks/Bronze1.py`)**: Crawls market categories on Screener.in, extracts symbols, LTP, and P/E, deduplicates symbols, and merges them into the **Equities** -> `All Stocks` Google Sheet.
 2. **Bronze2 (`tasks/Bronze2.py`)**: Identifies stocks due for fundamental updates (upcoming reporting dates or monthly refresh) and downloads company HTML pages into a temporary cache.
 3. **Bronze3 (`tasks/Bronze3.py`)**: Parses fundamentals (Market Cap, P/E, 52W High/Low, ROCE, ROE), quarterly results, historical Profit & Loss, Net Profit Margins (NPM), and Foreign Institutional Investor (FII) holding changes.
-4. **Screener (`tasks/screener.py`)**: Calculates Weighted Average Growth Rates (`WAGR_Sales`, `WAGR_Profit`), Price/Earnings to Growth (`PEG`), and Normalized Price Range scores. Filters top candidates and updates Google Sheets (**Screener Tracker** -> `Stocks`).
-5. **Zerodha (`tasks/zerodha.py`)**: Ingests trade contract notes, dividend statements, and `holdings.csv` from Google Drive, calculates realized/unrealized capital gains with annualized return (`XIRR`), and updates the **Personal Finance** Google Sheet.
+4. **Screener (`tasks/screener.py`)**: Calculates Weighted Average Growth Rates (`WAGR_Sales`, `WAGR_Profit`), Price/Earnings to Growth (`PEG`), and Normalized Price Range scores. Filters top candidates and updates Google Sheets (**Equities** -> `Stocks`).
+5. **Zerodha (`tasks/zerodha.py`)**: Ingests trade contract notes, dividend statements, and `holdings.csv` from Google Drive, calculates realized/unrealized capital gains with annualized return (`XIRR`), and updates the **Equities** Google Sheet (`Dividend Statement`, `Contract Note`, `Holdings`, `Capital Gains`).
 
 ---
 
@@ -65,14 +65,17 @@ Attach your `Finance/` folder in Antigravity (created sheets are stored directly
 
 ```
 Finance/                                    (Attached Google Drive folder)
-├── Screener Tracker                        (Google Sheet - auto-created on first run)
+├── Equities                                (Google Sheet - auto-created on first run)
 │   ├── Worksheet: Stocks                   (Filtered top investment candidates)
-│   └── Worksheet: All Stocks               (Full 5,000+ stock database - auto-created)
-├── Zerodha/                                (Optional - Zerodha task skips if missing)
-│   ├── Dividend Statement/                 (Zerodha dividend Excel files)
-│   ├── Contract Note/                      (Zerodha trade contract note Excel files)
-│   └── holdings.csv                        (Zerodha holdings export)
-└── Personal Finance                        (Google Sheet for portfolio tracking - auto-created)
+│   ├── Worksheet: All Stocks               (Full 5,000+ stock database - auto-created)
+│   ├── Worksheet: Capital Gains            (Realized & unrealized gains with XIRR)
+│   ├── Worksheet: Holdings                 (Current portfolio holdings)
+│   ├── Worksheet: Contract Note            (Parsed trade contract notes)
+│   └── Worksheet: Dividend Statement       (Parsed dividend statements)
+└── Zerodha/                                (Optional - Zerodha task skips if missing)
+    ├── Dividend Statement/                 (Zerodha dividend Excel files)
+    ├── Contract Note/                      (Zerodha trade contract note Excel files)
+    └── holdings.csv                        (Zerodha holdings export)
 ```
 
 ---
@@ -120,12 +123,12 @@ Steps:
    - python3 -u -m tasks.Bronze3
    - python3 -u -m tasks.screener
    - python3 -u -m tasks.zerodha
-   (Running the modules individually ensures `save_stocks()` persists state to Google Sheets `Finance/ -> Screener Tracker -> All Stocks` after Bronze1, Bronze3, and screener—not just at the end of the pipeline.)
+   (Running the modules individually ensures `save_stocks()` persists state to Google Sheets `Finance/ -> Equities -> All Stocks` after Bronze1, Bronze3, and screener—not just at the end of the pipeline.)
 3. After all tasks finish, check /tmp/pipeline.log for any `CRITICAL ERROR`, `ERROR in `, `ERROR:`, or traceback lines.
 4. Reply concisely with the per-task status and duration, total stocks saved, and either a one-line success summary or the exact error lines.
 ```
 
-> **Persistence between runs:** Each Antigravity cloud automation run starts in a fresh VM, so `/tmp/stocks_html` is only a within-run cache. Stock data is read and written directly to Google Sheets (`Finance/` → `Screener Tracker` → `All Stocks`), which is created automatically on the first run if missing.
+> **Persistence between runs:** Each Antigravity cloud automation run starts in a fresh VM, so `/tmp/stocks_html` is only a within-run cache. Stock data is read and written directly to Google Sheets (`Finance/` → `Equities` → `All Stocks`), which is created automatically on the first run if missing.
 
 ---
 

@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 from tasks.common import (
-    check_clis, get_finance_folder_id, get_or_create_spreadsheet,
+    SPREADSHEET_TITLE, check_clis, get_finance_folder_id, get_or_create_spreadsheet,
     load_stocks, save_stocks, write_worksheet_values
 )
 
@@ -101,7 +101,7 @@ def filter_top_stocks(df, profit_mar_cols):
     filtered = filtered[ordered_cols].fillna('')
     return filtered
 
-def update_google_sheet(filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks"):
+def update_google_sheet(filtered_df, sheet_title=SPREADSHEET_TITLE, worksheet_name="Stocks"):
     """Publishes filtered stocks DataFrame to the account's Finance/ Google Sheet."""
     print(f"Connecting to Google Sheet '{sheet_title}' -> worksheet '{worksheet_name}'...")
     folder_id = get_finance_folder_id()

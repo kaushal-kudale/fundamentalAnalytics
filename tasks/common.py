@@ -19,6 +19,7 @@ HEADERS = {
 
 FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 SPREADSHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
+SPREADSHEET_TITLE = 'Equities'
 
 
 def create_http_session(retries=4, backoff_factor=2.0):
@@ -241,18 +242,18 @@ def write_worksheet_values(spreadsheet_id, sheet_name, rows):
 
 
 def load_stocks(folder_id=None):
-    """Loads stocks DataFrame from Google Sheet 'Screener Tracker' -> 'All Stocks' inside Finance/."""
-    print("Loading stocks from Google Sheet 'Screener Tracker' -> 'All Stocks'...")
+    """Loads stocks DataFrame from Google Sheet 'Equities' -> 'All Stocks' inside Finance/."""
+    print(f"Loading stocks from Google Sheet '{SPREADSHEET_TITLE}' -> 'All Stocks'...")
     try:
         finance_id = folder_id or get_finance_folder_id()
         spreadsheet_id = None
         for item in _list_raw_children(finance_id):
-            if item.get('name') == 'Screener Tracker' and item.get('mimeType') == SPREADSHEET_MIME_TYPE:
+            if item.get('name') == SPREADSHEET_TITLE and item.get('mimeType') == SPREADSHEET_MIME_TYPE:
                 spreadsheet_id = item['id']
                 break
 
         if not spreadsheet_id:
-            print("Google Sheet 'Screener Tracker' does not exist yet in Finance/. Starting fresh.")
+            print(f"Google Sheet '{SPREADSHEET_TITLE}' does not exist yet in Finance/. Starting fresh.")
             return pd.DataFrame()
 
         all_values = read_worksheet_values(spreadsheet_id, 'All Stocks')
@@ -271,14 +272,14 @@ def load_stocks(folder_id=None):
 
 
 def save_stocks(df, folder_id=None):
-    """Persists stocks DataFrame to Google Sheet 'Screener Tracker' -> 'All Stocks' inside Finance/."""
+    """Persists stocks DataFrame to Google Sheet 'Equities' -> 'All Stocks' inside Finance/."""
     if df is None or df.empty:
         return
 
-    print(f"Saving {len(df)} stocks to Google Sheet 'Screener Tracker' -> 'All Stocks'...")
+    print(f"Saving {len(df)} stocks to Google Sheet '{SPREADSHEET_TITLE}' -> 'All Stocks'...")
     try:
         finance_id = folder_id or get_finance_folder_id()
-        spreadsheet_id = get_or_create_spreadsheet(finance_id, 'Screener Tracker')
+        spreadsheet_id = get_or_create_spreadsheet(finance_id, SPREADSHEET_TITLE)
         header = df.columns.tolist()
         clean_df = df.fillna('')
         data = [header] + clean_df.values.tolist()
