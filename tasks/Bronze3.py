@@ -69,12 +69,18 @@ def extract_profit_loss(soup, data):
     body_rows = tbody.find_all('tr') if tbody else []
     for row in body_rows:
         button = row.find('button')
+        row_type = None
         if button and 'onclick' in button.attrs:
             txt = button['onclick'].strip()
-            row_type = txt[txt.find("('")+2:txt.find("',")]
-        else:
+            start = txt.find("('")
+            end = txt.find("',", start + 2) if start != -1 else -1
+            if start != -1 and end != -1:
+                row_type = txt[start + 2:end]
+
+        if not row_type:
             first_td = row.find('td')
-            row_type = first_td.text.strip() if first_td else None
+            if first_td:
+                row_type = first_td.get_text(' ', strip=True).replace('\xa0', ' ').rstrip('+').strip()
 
         prefix = None
         if row_type in ['Sales', 'Revenue']:

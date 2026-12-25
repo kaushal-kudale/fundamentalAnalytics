@@ -3,9 +3,14 @@ import io
 import json
 import os
 import shutil
+import socket
 import subprocess
 import tempfile
+import time
 import pandas as pd
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 HTML_CACHE_DIR = os.path.join(tempfile.gettempdir(), "stocks_html")
 HEADERS = {
@@ -14,6 +19,45 @@ HEADERS = {
 
 FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder'
 SPREADSHEET_MIME_TYPE = 'application/vnd.google-apps.spreadsheet'
+
+
+def create_http_session(retries=4, backoff_factor=2.0):
+    """Returns a requests.Session configured with retries and exponential backoff."""
+    retry = Retry(
+        total=retries,
+        connect=retries,
+        read=retries,
+        status=retries,
+        backoff_factor=backoff_factor,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=("GET",),
+        raise_on_status=False,
+    )
+    adapter = HTTPAdapter(max_retries=retry)
+    session = requests.Session()
+    session.headers.update(HEADERS)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    return session
+
+
+def wait_for_host(host="www.screener.in", port=443, attempts=4, delay=5.0):
+    """Checks DNS resolution for host with retry/backoff before starting scraping."""
+    for attempt in range(1, attempts + 1):
+        try:
+            socket.getaddrinfo(host, port)
+            return True
+        except socket.gaierror as e:
+            if attempt < attempts:
+                wait_s = delay * attempt
+                print(
+                    f"DNS check {attempt}/{attempts} failed for {host} ({e}). "
+                    f"Retrying in {wait_s:.0f}s..."
+                )
+                time.sleep(wait_s)
+            else:
+                print(f"ERROR: Could not resolve {host} after {attempts} attempts: {e}")
+    return False
 
 
 def _run_cli(args):

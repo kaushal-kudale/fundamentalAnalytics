@@ -1,16 +1,28 @@
 import time
-import requests
 from bs4 import BeautifulSoup
 import pandas as pd
-from tasks.common import HEADERS, check_clis, load_stocks, save_stocks
+from tasks.common import (
+    check_clis, create_http_session, load_stocks, save_stocks, wait_for_host
+)
 
 def scrape_screener_market():
     """Scrapes market industry pages from Screener.in and returns a deduplicated DataFrame of symbols."""
     base_url = 'https://www.screener.in'
     stocks_data = []
 
+    if not wait_for_host('www.screener.in', 443):
+        return pd.DataFrame()
+
+    session = create_http_session()
+
     print("Fetching market categories from Screener.in...")
-    res = requests.get(base_url + '/market', headers=HEADERS, timeout=20)
+    try:
+        res = session.get(base_url + '/market', timeout=20)
+        res.raise_for_status()
+    except Exception as e:
+        print(f"ERROR: Failed to fetch market categories from {base_url}/market: {e}")
+        return pd.DataFrame()
+
     market = BeautifulSoup(res.text, 'html.parser')
 
     industry_links = [
@@ -24,7 +36,7 @@ def scrape_screener_market():
         print(f"[{ind_idx}/{len(industry_links)}] Scraping industry: {industry_name}")
 
         try:
-            first_page_res = requests.get(industry_url, headers=HEADERS, timeout=20)
+            first_page_res = session.get(industry_url, timeout=20)
             first_page = BeautifulSoup(first_page_res.text, 'html.parser')
             page_info = first_page.find('div', {'class': 'sub', 'data-page-info': True})
             if page_info:
@@ -39,7 +51,7 @@ def scrape_screener_market():
             time.sleep(0.5)
             page_url = f"{industry_url}?page={p}"
             try:
-                page_res = requests.get(page_url, headers=HEADERS, timeout=20)
+                page_res = session.get(page_url, timeout=20)
                 current_page = BeautifulSoup(page_res.text, 'html.parser')
                 for stock_ele in current_page.find_all('a', href=lambda href: href and href.startswith('/company/')):
                     stock_url = base_url + stock_ele['href']

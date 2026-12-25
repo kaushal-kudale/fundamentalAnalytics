@@ -3,7 +3,9 @@ import time
 from datetime import datetime
 import requests
 import pandas as pd
-from tasks.common import HEADERS, HTML_CACHE_DIR, check_clis, load_stocks
+from tasks.common import (
+    HTML_CACHE_DIR, check_clis, create_http_session, load_stocks, wait_for_host
+)
 
 def parse_upcoming_date(date_val):
     """Attempts to parse Screener's upcoming results date string."""
@@ -54,13 +56,22 @@ def get_stocks_to_fetch(df):
 
     return candidates
 
-def download_stock_html(stocks_list, output_dir=HTML_CACHE_DIR):
+def download_stock_html(stocks_list, output_dir=HTML_CACHE_DIR, max_consecutive_errors=5):
     """Downloads Screener.in company HTML pages to local cache directory."""
+    if not stocks_list:
+        print("No stocks queued for download.")
+        return []
+
+    if not wait_for_host('www.screener.in', 443):
+        return []
+
     os.makedirs(output_dir, exist_ok=True)
+    session = create_http_session()
     total = len(stocks_list)
     print(f"Downloading HTML for {total} stocks into {output_dir}...")
 
     downloaded = []
+    consecutive_conn_errors = 0
     for index, stock in enumerate(stocks_list, start=1):
         symbol = stock['Symbol']
         url = stock['URL']
@@ -68,13 +79,23 @@ def download_stock_html(stocks_list, output_dir=HTML_CACHE_DIR):
 
         print(f"({index}/{total}) Fetching {symbol} -> {url}")
         try:
-            res = requests.get(url, headers=HEADERS, timeout=20)
+            res = session.get(url, timeout=20)
+            consecutive_conn_errors = 0
             if res.status_code == 200:
                 with open(file_path, 'w', encoding='utf-8') as f:
                     f.write(res.text)
                 downloaded.append(symbol)
             else:
                 print(f"Failed to fetch {symbol}: HTTP {res.status_code}")
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+            consecutive_conn_errors += 1
+            print(f"Error fetching {symbol}: {e}")
+            if consecutive_conn_errors >= max_consecutive_errors:
+                print(
+                    f"ERROR: Aborting Bronze2 after {consecutive_conn_errors} consecutive "
+                    f"connection/timeout errors."
+                )
+                break
         except Exception as e:
             print(f"Error fetching {symbol}: {e}")
 
