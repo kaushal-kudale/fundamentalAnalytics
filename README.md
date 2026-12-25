@@ -53,7 +53,7 @@ Persistent state is stored automatically in Google Sheets inside your `Finance/`
 ### Pipeline Tasks
 1. **Bronze1 (`tasks/Bronze1.py`)**: Crawls market categories on Screener.in, extracts symbols, LTP, and P/E, deduplicates symbols, and merges them into the **Equities** -> `All Stocks` Google Sheet.
 2. **Bronze2 (`tasks/Bronze2.py`)**: Identifies stocks due for fundamental updates (upcoming reporting dates or monthly refresh) and downloads company HTML pages into a temporary cache.
-3. **Bronze3 (`tasks/Bronze3.py`)**: Parses fundamentals (Market Cap, P/E, 52W High/Low, ROCE, ROE), quarterly results, historical Profit & Loss, Net Profit Margins (NPM), and Foreign Institutional Investor (FII) holding changes.
+3. **Bronze3 (`tasks/Bronze3.py`)**: Parses fundamentals (Market Cap, 52W High/Low, ROCE, ROE), quarterly results, historical Profit & Loss, Net Profit Margins (NPM), and Foreign Institutional Investor (FII) holding changes.
 4. **Screener (`tasks/screener.py`)**: Calculates Weighted Average Growth Rates (`WAGR_Sales`, `WAGR_Profit`), Price/Earnings to Growth (`PEG`), and Normalized Price Range scores. Filters top candidates and updates Google Sheets (**Equities** -> `Stocks`).
 5. **Zerodha (`tasks/zerodha.py`)**: Ingests trade contract notes, dividend statements, and `holdings.csv` from Google Drive, calculates realized/unrealized capital gains with annualized return (`XIRR`), and updates the **Equities** Google Sheet (`Dividend Statement`, `Contract Note`, `Holdings`, `Capital Gains`).
 
@@ -67,7 +67,7 @@ Attach your `Finance/` folder in Antigravity (created sheets are stored directly
 Finance/                                    (Attached Google Drive folder)
 ├── Equities                                (Google Sheet - auto-created on first run)
 │   ├── Worksheet: Stocks                   (Filtered top investment candidates)
-│   ├── Worksheet: All Stocks               (Full 5,000+ stock database - auto-created)
+│   ├── Worksheet: All Stocks               (Full 5,000+ stock database)
 │   ├── Worksheet: Capital Gains            (Realized & unrealized gains with XIRR)
 │   ├── Worksheet: Holdings                 (Current portfolio holdings)
 │   ├── Worksheet: Contract Note            (Parsed trade contract notes)
@@ -124,7 +124,7 @@ Steps:
    - python3 -u -m tasks.screener
    - python3 -u -m tasks.zerodha
    (Running the modules individually ensures `save_stocks()` persists state to Google Sheets `Finance/ -> Equities -> All Stocks` after Bronze1, Bronze3, and screener—not just at the end of the pipeline.)
-3. After all tasks finish, check /tmp/pipeline.log for any `CRITICAL ERROR`, `ERROR in `, `ERROR:`, or traceback lines.
+3. After all tasks finish, check /tmp/pipeline.log for any `ERROR:`, `Error `, or `Traceback` lines.
 4. Reply concisely with the per-task status and duration, total stocks saved, and either a one-line success summary or the exact error lines.
 ```
 

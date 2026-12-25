@@ -281,7 +281,7 @@ def save_stocks(df, folder_id=None):
         finance_id = folder_id or get_finance_folder_id()
         spreadsheet_id = get_or_create_spreadsheet(finance_id, SPREADSHEET_TITLE)
         header = df.columns.tolist()
-        clean_df = df.fillna('')
+        clean_df = df.astype(object).fillna('')
         data = [header] + clean_df.values.tolist()
         write_worksheet_values(spreadsheet_id, 'All Stocks', data)
         print(f"Successfully saved {len(df)} stocks to Google Sheet 'All Stocks'.")

@@ -95,20 +95,12 @@ def merge_bronze1(existing_df, new_df):
     if existing_df.empty:
         return new_df
 
-    # Set Symbol as index for efficient update
     merged = existing_df.copy()
     if 'Symbol' in merged.columns:
-        merged.set_index('Symbol', inplace=True)
+        merged = merged.set_index('Symbol')
 
     new_indexed = new_df.set_index('Symbol')
-
-    # Update columns present in new_df
-    for col in new_indexed.columns:
-        merged[col] = new_indexed[col].combine_first(merged[col]) if col in merged.columns else new_indexed[col]
-
-    # Combine index to include any completely new symbols
-    merged = new_indexed.combine_first(merged).reset_index()
-    return merged
+    return new_indexed.combine_first(merged).reset_index()
 
 def run(df=None):
     """Executes Bronze1 task."""

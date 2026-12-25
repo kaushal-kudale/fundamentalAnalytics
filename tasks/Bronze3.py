@@ -187,14 +187,6 @@ def run(df=None, html_dir=HTML_CACHE_DIR):
         # Merge parsed metrics onto existing df by Symbol
         df_indexed = df.set_index('Symbol')
         parsed_indexed = parsed_df.set_index('Symbol')
-
-        # Combine: update existing columns with parsed values, add any new columns
-        for col in parsed_indexed.columns:
-            if col in df_indexed.columns:
-                df_indexed[col] = parsed_indexed[col].combine_first(df_indexed[col])
-            else:
-                df_indexed[col] = parsed_indexed[col]
-
         updated_df = parsed_indexed.combine_first(df_indexed).reset_index()
 
     print(f"Bronze3 finished. Total stocks in registry: {len(updated_df)}")

@@ -98,7 +98,7 @@ def filter_top_stocks(df, profit_mar_cols):
     fixed_cols = ["Symbol", "Name", "URL", "PEG", "PE", "WAGR_Profit", "WAGR_Sales", "Normal_Score", "LTP"]
     other_cols = sorted([c for c in filtered.columns if c not in fixed_cols])
     ordered_cols = [c for c in fixed_cols if c in filtered.columns] + other_cols
-    filtered = filtered[ordered_cols].fillna('')
+    filtered = filtered[ordered_cols].astype(object).fillna('')
     return filtered
 
 def update_google_sheet(filtered_df, sheet_title=SPREADSHEET_TITLE, worksheet_name="Stocks"):
@@ -128,7 +128,7 @@ def run(df=None):
     try:
         update_google_sheet(filtered_df)
     except Exception as e:
-        print(f"Error publishing to Google Sheet: {e}")
+        print(f"ERROR: Publishing to Google Sheet failed: {e}")
 
     save_stocks(calculated_df)
 

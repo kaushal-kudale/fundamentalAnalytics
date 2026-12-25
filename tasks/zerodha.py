@@ -13,14 +13,14 @@ def build_stocks_lookup(stocks_df):
     if stocks_df is None or stocks_df.empty:
         return {}, []
 
-    stocks_pdf = stocks_df.fillna('').copy()
+    stocks_pdf = stocks_df.astype(object).fillna('').copy()
     fixed_cols = ["Symbol", "Name", "URL", "PEG", "PE", "WAGR_Profit", "WAGR_Sales", "Normal_Score", "LTP"]
     all_cols = stocks_pdf.columns.tolist()
     other_cols = sorted([c for c in all_cols if c not in fixed_cols])
     ordered_cols = [c for c in fixed_cols if c in all_cols] + other_cols
 
     if 'Symbol' in stocks_pdf.columns:
-        stocks_pdf.set_index('Symbol', inplace=True)
+        stocks_pdf = stocks_pdf.set_index('Symbol')
         stocks_lookup = stocks_pdf.to_dict('index')
     else:
         stocks_lookup = {}
@@ -63,7 +63,7 @@ def parse_dividends(dividend_folder_id):
 
     dividend_statement[1:] = sorted(
         dividend_statement[1:],
-        key=lambda r: datetime.strptime(str(r[1]), "%Y-%m-%d") if str(r[1]) != 'Date' else datetime.min,
+        key=lambda r: datetime.strptime(str(r[1]), "%Y-%m-%d"),
         reverse=True
     )
     return dividend_statement
@@ -110,7 +110,7 @@ def parse_contract_notes(contract_folder_id):
 
     contract_note[1:] = sorted(
         contract_note[1:],
-        key=lambda r: datetime.strptime(str(r[1]), "%Y-%m-%d") if str(r[1]) != 'Date' else datetime.min,
+        key=lambda r: datetime.strptime(str(r[1]), "%Y-%m-%d"),
         reverse=True
     )
     return contract_note
@@ -234,7 +234,7 @@ def run(stocks_df=None):
         print(f"Skipping Zerodha task: required subfolder not found in Finance/ ({e})")
         return
 
-    personal_id = get_or_create_spreadsheet(f_id, SPREADSHEET_TITLE)
+    spreadsheet_id = get_or_create_spreadsheet(f_id, SPREADSHEET_TITLE)
 
     # Prepare stock fundamental lookup
     if stocks_df is None:
@@ -266,7 +266,7 @@ def run(stocks_df=None):
             'Capital Gains': capital_gains
         }
         for sheet_name, data in sheet_to_data.items():
-            write_worksheet_values(personal_id, sheet_name, data)
+            write_worksheet_values(spreadsheet_id, sheet_name, data)
             print(f"Updated worksheet '{sheet_name}'.")
     except Exception as e:
         print(f"ERROR: Failed to process portfolio: {e}")
