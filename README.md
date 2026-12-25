@@ -129,32 +129,6 @@ Steps:
 
 ---
 
-## Running Manually
-
-Requires the Antigravity `gdrive` and `gsheets` CLIs to be authenticated and available on `PATH`.
-
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/kaushal-kudale/fundamentalAnalytics.git
-   cd fundamentalAnalytics
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   python3 -m pip install -r tasks/requirements.txt
-   ```
-
-3. **Run the pipeline**:
-   ```bash
-   python3 -u -m tasks.Bronze1
-   python3 -u -m tasks.Bronze2
-   python3 -u -m tasks.Bronze3
-   python3 -u -m tasks.screener
-   python3 -u -m tasks.zerodha
-   ```
-
----
-
 ## License
 
 This project is licensed under the [MIT License](LICENSE).

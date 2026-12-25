@@ -101,10 +101,10 @@ def filter_top_stocks(df, profit_mar_cols):
     filtered = filtered[ordered_cols].fillna('')
     return filtered
 
-def update_google_sheet(filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks", finance_folder_id=None):
+def update_google_sheet(filtered_df, sheet_title="Screener Tracker", worksheet_name="Stocks"):
     """Publishes filtered stocks DataFrame to the account's Finance/ Google Sheet."""
     print(f"Connecting to Google Sheet '{sheet_title}' -> worksheet '{worksheet_name}'...")
-    folder_id = finance_folder_id or get_finance_folder_id()
+    folder_id = get_finance_folder_id()
     spreadsheet_id = get_or_create_spreadsheet(folder_id, sheet_title)
     header = filtered_df.columns.values.tolist()
     data = filtered_df.values.tolist()

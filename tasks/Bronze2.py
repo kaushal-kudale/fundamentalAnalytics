@@ -2,7 +2,6 @@ import os
 import time
 from datetime import datetime
 import requests
-from bs4 import BeautifulSoup
 import pandas as pd
 from tasks.common import HEADERS, HTML_CACHE_DIR, check_clis, load_stocks
 
