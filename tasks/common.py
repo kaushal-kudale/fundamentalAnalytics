@@ -152,11 +152,7 @@ def get_screener_folder_id(drive_service=None):
 
 
 def get_finance_folder_id(drive_service=None):
-    """Returns the account's 'Finance' folder ID from FINANCE_FOLDER_ID or Drive search."""
-    env_id = os.environ.get('FINANCE_FOLDER_ID', '').strip()
-    if env_id:
-        return env_id
-
+    """Finds the account's 'Finance' folder ID in Google Drive."""
     output = _run_cli([
         'gdrive', 'readonly', 'search',
         '--name-exact', 'Finance',
@@ -168,7 +164,7 @@ def get_finance_folder_id(drive_service=None):
     if not files:
         raise FileNotFoundError(
             "Could not find 'Finance' folder in Google Drive. "
-            "Attach it as a project resource or set FINANCE_FOLDER_ID."
+            "Attach it as a project resource."
         )
     return files[0]['id']
 

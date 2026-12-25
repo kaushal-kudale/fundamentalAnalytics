@@ -78,6 +78,55 @@ My Drive/
 
 ---
 
+## Antigravity Automation Setup
+
+Do **not** run the full scraping pipeline inside the VM setup script—keep setup strictly for fast, idempotent dependency installation so the VM setup step does not time out.
+
+### 1. Connected Plugins & Resources
+- **GitHub repo:** `kaushal-kudale/fundamentalAnalytics` (mounted at `/home/antigravity/kaushal-kudale/fundamentalAnalytics`)
+- **Google Drive folder:** Attach your `Finance/` folder (found automatically by name—no environment variables required)
+- **Plugins:** Connect **GitHub**, **Google Drive** (`gdrive`), and **Google Sheets** (`gsheets`)
+
+### 2. Project Setup Script (`Project Settings > Environment > Setup script`)
+Paste this fast, idempotent script (runs at `/home/antigravity/env-setup.sh` on every new cloud VM):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="/home/antigravity/kaushal-kudale/fundamentalAnalytics"
+if [ -f "$APP_DIR/tasks/requirements.txt" ]; then
+    python3 -m pip install -q --no-input -r "$APP_DIR/tasks/requirements.txt"
+else
+    echo "ERROR: $APP_DIR/tasks/requirements.txt not found" >&2
+    exit 1
+fi
+```
+
+### 3. Automation Schedule & Prompt
+- **Recommended schedule:** `CRON_TZ=Asia/Kolkata 0 5 * * *` (daily at 05:00 AM IST, matching the former `23:30 UTC` schedule)
+- **Automation prompt:**
+
+```text
+Run the Fundamental Analytics daily pipeline in /home/antigravity/kaushal-kudale/fundamentalAnalytics and log all output unbuffered to /tmp/pipeline.log.
+
+Steps:
+1. Confirm the dependencies from tasks/requirements.txt are installed and that `gdrive` and `gsheets` CLIs are available on PATH.
+2. Run each task sequentially with unbuffered Python output, teeing stdout/stderr to /tmp/pipeline.log (stopping immediately only if authentication/CLI checks fail, and continuing through later tasks if an individual task logs an error):
+   - python3 -u -m tasks.Bronze1
+   - python3 -u -m tasks.Bronze2
+   - python3 -u -m tasks.Bronze3
+   - python3 -u -m tasks.screener
+   - python3 -u -m tasks.zerodha
+   (Running the modules individually ensures `save_stocks_parquet()` persists state to Google Sheets `Finance/ -> Screener Tracker -> All Stocks` after Bronze1, Bronze3, and screener—not just at the end of the pipeline.)
+3. After all tasks finish, check /tmp/pipeline.log for any `CRITICAL ERROR`, `ERROR in `, `ERROR:`, or traceback lines.
+4. Reply concisely with the per-task status and duration, total stocks saved, and either a one-line success summary or the exact error lines.
+```
+
+> **Persistence between runs:** Each Antigravity cloud automation run starts in a fresh VM, so `/tmp/stocks.parquet` and `/tmp/stocks_html` are only within-run caches. Cross-run state is stored in Google Drive/Sheets (`Finance/` → `Screener Tracker` → `All Stocks`), which is created automatically on the first run if missing.
+
+---
+
 ## GitHub Actions Setup
 
 1. Open your repository on GitHub.
