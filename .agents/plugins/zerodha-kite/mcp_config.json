@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "zerodha-kite": {
+      "url": "https://mcp.kite.trade/mcp"
+    }
+  }
+}
